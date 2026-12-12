@@ -26,6 +26,7 @@ const net=network({T,btn,o,show,audio,receive(s,changed){
  g=simulation(s.level,r.load(s.level),onlineOptions,()=>{})
  elapsed=s.elapsed;spoke=elapsed>28;snapped=false;montage=-1;page=s.level
  history=s.history
+ if(s.phase==='win'){try{localStorage.setItem('onlineJournal',JSON.stringify(history))}catch{}}
  }
  // Preserve the closures around the simulation's player array while replacing snapshot fields.
  let {ps,...fields}=s.game
@@ -64,7 +65,10 @@ function show(m){
  else if(m==='intro'){sheet=false;html='<div class="opening"><h2>SPLIT REALITY</h2><small>The Caucasus Journey</small><p style="font-size:'+o.size+'%">'+(o.sub?T(mission):'')+'</p></div><div class="skip">'+btn('skip','Keç|Skip|Пропустить','go')+'</div>'}
  else if(m==='play'){sheet=false;html=hud(g,net.active?onlineOptions:o,T,audio)+net.tag()}
  else if(m==='prefs')html=settings(tab,o,T,btn,audio,save)
- else if(m==='journal')html=btn('back',back,'go')+journal(history,page,T,btn,audio)
+ else if(m==='journal'){
+ let log=history.slice()
+ try{for(let item of JSON.parse(localStorage.getItem('onlineJournal')||'[]'))if(!log.some(x=>x.l===item.l)&&Number.isInteger(item.l)&&levels[item.l]&&Number.isFinite(item.seconds)&&Number.isInteger(item.integrity)&&Number.isInteger(item.revives))log.push(item)}catch{}
+ html=btn('back',back,'go')+journal(log,page,T,btn,audio)}
  else if(m==='map')html=btn('back',back,'go')+route(save?.max||0)+cities.map((n,j)=>btn('level'+j,'0'+(j+1)+'  '+n,j>(save?.max||0)?'lock':history.some(x=>x.l===j)?'done':'flag','',j>(save?.max||0))).join('')
  else if(m==='credits')html=btn('back',back,'go')+'<h2>'+T(credits)+'</h2><p>Split Reality · Heritage Journey 8.0 / Three.js · MIT / Noto · OFL</p><p>Tac · Keçəçioğlu Məhəmməd (1909)<br>Heytarı · Əbdülqədir Cabbarov (1902)<br>Shen Khar Venakhi · Bichebi / Sosomk<br>Wikimedia Commons · Public domain</p><p>'+T('Digər musiqilər sintez olunub.|Other cues are synthesized Heritage compositions.|Остальная музыка синтезирована в Heritage.')+'</p>'+btn('library',labels[5],'music')
  else if(m==='pause'||m==='fail'){
@@ -95,7 +99,7 @@ function click(id){
  else if(id==='keys'){o.keys=defaults.slice();persist();show(mode)}
  else if(id.startsWith('key')){binding=+id.slice(3);ui.querySelector('[data-id='+id+']').textContent='…'}
  else if(id==='restore'){Object.assign(o,structuredClone(base));audio.volume();persist();show(mode)}
- else if(id==='reset'){if(confirm(T('Səyahət silinsin?|Erase progress?|Удалить прогресс?'))){save=null;history=[];persist();show('home')}}
+ else if(id==='reset'){if(confirm(T('Səyahət silinsin?|Erase progress?|Удалить прогресс?'))){save=null;history=[];try{localStorage.removeItem('onlineJournal');localStorage.removeItem('splitCheckpoint')}catch{} persist();show('home')}}
  else if(id==='toggle'){audio.toggle();show(mode)}
  else if(id==='prev'||id==='nextSong'||id.startsWith('song')){o.regional=false;audio.track(id.startsWith('song')?+id.slice(4):(audio.id+(id==='prev'?8:1))%9);persist();show(mode)}
 }
@@ -114,6 +118,7 @@ window.onkeydown=e=>{
  if(c==='KeyH'||o.keys.some((v,i)=>i!==binding&&c===v)){alert(T('Düymə istifadədədir|Already assigned|Клавиша занята'));return}
  o.keys[binding]=c;persist()}
  show(mode);return}
+ if(mode==='online'&&c==='Escape'){click(net.active?'leave':'closeNet');return}
  if(mode==='online'&&c==='Enter'&&e.target.id==='invite'){e.preventDefault();click('joinRoom');return}
  if(c==='Escape'&&!e.repeat&&net.active){if(mode==='play')click('pause');else if(mode==='pause')click('resume');else if(mode==='intro')click('skip');else if(mode==='prefs')click('back');return}
  if(c==='Escape'&&!e.repeat){if(mode==='play')show('pause');else if(mode==='pause')show('play');else if(mode==='intro')click('skip');else if(['prefs','journal','map','credits'].includes(mode))click('back');return}
@@ -127,7 +132,9 @@ window.onkeydown=e=>{
 }
 window.onkeyup=e=>{if(net.active)net.key(e.code,false);keys.delete(e.code)}
 window.onblur=()=>{keys.clear();taps.clear();if(net.active)net.reset();else if(mode==='play')show('pause')}
+load(0)
 show(net.invite?'online':'home')
+window.addEventListener('hashchange',()=>{if(!net.active&&mode==='home'&&location.hash.length===8)location.reload()})
 function frame(now){
  requestAnimationFrame(frame)
  let ms=now-last;if(ms<1000/(['play','intro','win'].includes(mode)?o.fps:mode==='home'?20:10)-1.4)return

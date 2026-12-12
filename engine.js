@@ -1,3 +1,4 @@
+export {center} from './world'
 import {world} from './world'
 import {simulation,defaults} from './simulation'
 import {levels} from './chapters'

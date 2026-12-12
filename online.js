@@ -26,12 +26,12 @@ const labels={
 const clean=v=>String(v||'').toUpperCase().replace(/[^A-Z2-9]/g,'').slice(0,7)
 export function network({T,btn,o,show,receive,audio}){
  const socket=io({autoConnect:false}),key='splitSeat',save='splitCheckpoint'
- let seat,pending,phase,epoch=-1,notice='',away=false,mask=0,invite=clean(location.hash.slice(1)),recent
+ let leaving=false,seat,pending,phase,epoch=-1,notice='',away=false,mask=0,invite=clean(location.hash.slice(1)),recent
  try{recent=JSON.parse(sessionStorage.getItem(key))}catch{}
  const say=k=>T(labels[k]||labels.missing)
  const checkpoint=()=>{try{return localStorage.getItem(save)}catch{}}
  function clear(){
- seat=pending=null;phase=null;epoch=-1;away=false;mask=0;recent=null
+ leaving=false;seat=pending=null;phase=null;epoch=-1;away=false;mask=0;recent=null
  try{sessionStorage.removeItem(key)}catch{}
  socket.disconnect()
  }
@@ -47,13 +47,13 @@ export function network({T,btn,o,show,receive,audio}){
  })
  }
  socket.on('connect',enter)
- socket.on('disconnect',()=>{if(seat||pending){notice='reconnect';show('online')}})
+ socket.on('disconnect',()=>{if(!leaving&&(seat||pending)){notice='reconnect';show('online')}})
  socket.on('connect_error',()=>{if(pending){notice='reconnect';show('online')}})
  socket.on('ended',()=>error('ended'))
  socket.on('cue',k=>audio.cue(k))
  socket.on('checkpoint',value=>{try{localStorage.setItem(save,value)}catch{}})
  socket.on('state',s=>{
- if(!seat||s.epoch<epoch)return
+ if(leaving||!seat||s.epoch<epoch)return
  let wait=s.phase!=='lobby'&&!s.connected.every(Boolean)
  let change=s.epoch!==epoch||phase!==s.phase||wait!==away
  phase=s.phase;epoch=s.epoch;away=wait
@@ -79,8 +79,11 @@ export function network({T,btn,o,show,receive,audio}){
  return true}
  if(!seat)return false
  if(['home','leave','journal'].includes(id)){
- socket.emit('command','leave',epoch);clear();show('home')
- if(id==='journal')return false
+ if(leaving)return true
+ leaving=true
+ const finish=()=>{if(!leaving)return;clear();show(id==='journal'?'journal':'home')}
+ if(socket.connected)socket.timeout(4000).emit('leave',finish)
+ else finish()
  return true}
  if(['skip','pause','resume','next','retry','restart'].includes(id)){socket.emit('command',id,epoch);return true}
  return false
@@ -91,7 +94,7 @@ export function network({T,btn,o,show,receive,audio}){
  let link=location.origin+location.pathname+'#'+seat.code
  return '<small>'+say('host')+'</small><h2>'+say('code')+'</h2><strong class="roomcode">'+seat.code+'</strong><p>'+say('share')+'</p><input id="share" readonly value="'+link+'"><div class="row">'+btn('copy',say('copy'),'go','primary')+btn('leave',say('leave'),'quit')+'</div>'}
  if(pending||seat)return '<h2>'+say(notice||'connecting')+'</h2>'+btn('leave',say('leave'),'quit')
- return btn('closeNet',say('back'),'go')+'<h2>'+say('online')+'</h2><p>'+say('intro')+'</p><div class="row">'+btn('create',say('create'),'flag','primary')+(checkpoint()?btn('hostSave',say('resume'),'retry'):'')+(recent?btn('rejoin',say('reconnect'),'go'):'')+'</div><label>'+say('code')+'<input id="invite" autocomplete="off" maxlength="7" value="'+invite+'"></label>'+btn('joinRoom',say('join'),'go')+'<p role="status">'+(notice?say(notice):'')+'</p><small>'+say('host')+'　'+controls(0)+'</small><small>'+say('guest')+'　'+controls(1)+'</small>'
+ return btn('closeNet',say('back'),'go')+'<div class="lang">'+['az','en','ru'].map(v=>btn(v,v.toUpperCase(),null,v===o.lang?'active':'')).join('')+'</div><h2>'+say('online')+'</h2><p>'+say('intro')+'</p><div class="row">'+btn('create',say('create'),'flag','primary')+(checkpoint()?btn('hostSave',say('resume'),'retry'):'')+(recent?btn('rejoin',say('reconnect'),'go'):'')+'</div><label>'+say('code')+'<input id="invite" autocomplete="off" maxlength="7" value="'+invite+'"></label>'+btn('joinRoom',say('join'),'go')+'<p role="status">'+(notice?say(notice):'')+'</p><small>'+say('host')+'　'+controls(0)+'</small><small>'+say('guest')+'　'+controls(1)+'</small>'
  }
  return {html,commands,title:say('online'),get active(){return !!seat},get invite(){return invite},get role(){return seat?.role},
  tag:()=>seat?'<small class="seat" style="color:var(--'+(seat.role?'amber':'blue')+')">'+say(seat.role?'guest':'host')+' · '+seat.code+'</small>':'',

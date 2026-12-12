@@ -136,6 +136,11 @@ function createServer(){
  for(let j=0;j<7;j++)if((mask&~r.masks[i])&(1<<j))r.taps.add(defaults[i*7+j])
  r.masks[i]=mask;r.until[i]=Date.now()+1800;r.last=Date.now()
  })
+ s.on('leave',ack=>{
+ const r=s.data.room
+ if(r){s.leave(r.id);end(r)}
+ if(typeof ack==='function')ack()
+ })
  s.on('command',(cmd,epoch)=>{
  let r=s.data.room
  if(!r||r.epoch!==epoch||typeof cmd!=='string')return
