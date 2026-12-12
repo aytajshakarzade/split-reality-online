@@ -1,0 +1,2 @@
+SPLIT REALITY — HERITAGE JOURNEY 8.0
+Original game code, procedural geometry and synthesized original music/voice assets were created for the requested game. No commercial third-party game assets included. Instrumental tracks are original compositions inspired by regional musical styles, not recordings of authentic traditional performances. Runtime uses Go standard library and browser WebGL. The geographic references are listed separately. No font files included.
